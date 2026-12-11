@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>oven-cook-card preview</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #888; font-family: system-ui, sans-serif; }
+      h1 { font-size: 15px; font-weight: 500; color: #fff; }
+      .cap { font-size: 11px; color: #eee; margin: 12px 0 4px; }
+      .pair { display: flex; gap: 14px; flex-wrap: wrap; }
+      .theme { width: 372px; padding: 14px; border-radius: 14px; box-sizing: border-box; }
+      .dark { --card-background-color: #1c1c1c; --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --secondary-background-color: #2b2b2b;
+              --divider-color: #3a3a3a; --primary-color: #03a9f4; --text-primary-color: #fff; background: #111; }
+      .light { --card-background-color: #fff; --primary-text-color: #212121; --secondary-text-color: #727272; --secondary-background-color: #eee;
+               --divider-color: #dedede; --primary-color: #03a9f4; --text-primary-color: #fff; background: #e6e9ec; }
+    </style>
+  </head>
+  <body>
+    <h1>oven-cook-card: real card, fake Home Assistant (dark and light theme)</h1>
+    <div id="out"></div>
+    <script type="module" src="../custom_components/oven_cook/frontend/oven-cook-card.js"></script>
+    <script type="module" src="preview.js"></script>
+  </body>
+</html>

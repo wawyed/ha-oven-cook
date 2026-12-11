@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { OvenCookCard } from '../../src/card';
+import { editorSchema, fromForm } from '../../src/editor';
+import '../../src/index';
+import type { Hass } from '../../src/types';
+
+const iso = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+
+function oven(name: string, state = 'idle', extra: Record<string, unknown> = {}) {
+  return {
+    state,
+    attributes: {
+      oven_cook: true,
+      plan: '',
+      stage: 0,
+      ends_at: null,
+      changed_at: iso(60),
+      power_entity: `sensor.${name}_power`,
+      phase_entity: `sensor.${name}_phase`,
+      stage_entity: `sensor.${name}_renamed_stage`,
+      phase: 'off',
+      phase_since: null,
+      preheat_minutes: null,
+      ...extra,
+    },
+  };
+}
+
+function fakeHass(states: Hass['states'], history: Record<string, [number, string][]> = {}) {
+  const calls: unknown[][] = [];
+  const queries: Record<string, unknown>[] = [];
+  const hass: Hass = {
+    states,
+    callService: (...args: unknown[]) => void calls.push(args),
+    callWS: async (msg: Record<string, unknown>) => {
+      queries.push(msg);
+      return Object.fromEntries(
+        Object.entries(history).map(([id, rows]) => [
+          id,
+          rows.map(([ago, s]) => ({ s, lu: Date.now() / 1000 - ago })),
+        ]),
+      ) as never;
+    },
+  };
+  return { hass, calls, queries };
+}
+
+async function mount(hass: Hass, config: Record<string, unknown> = {}) {
+  const card = document.createElement('oven-cook-card') as OvenCookCard;
+  card.setConfig({ type: 'custom:oven-cook-card', ...config });
+  card.hass = hass;
+  document.body.appendChild(card);
+  await card.updateComplete;
+  await new Promise((r) => setTimeout(r, 0));
+  await card.updateComplete;
+  return card;
+}
+
+const text = (card: OvenCookCard) => card.shadowRoot!.textContent!;
+const button = (card: OvenCookCard, id: string) =>
+  card.shadowRoot!.querySelector<HTMLElement>(`[data-btn="${id}"]`)!;
+const pointer = (el: Element, type: string, x: number, y: number) =>
+  el.dispatchEvent(
+    new MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, button: 0 }),
+  );
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+describe('card', () => {
+  it('finds the only oven by itself and asks for its history, renamed entities included', async () => {
+    const { hass, queries } = fakeHass({ 'sensor.oven_state': oven('oven') });
+    const card = await mount(hass);
+    expect(text(card)).toContain('Oven off');
+    expect(queries[0].entity_ids).toEqual([
+      'sensor.oven_power',
+      'sensor.oven_state',
+      'sensor.oven_renamed_stage',
+      'sensor.oven_phase',
+    ]);
+  });
+  it('asks for a choice with two ovens or none', async () => {
+    const two = fakeHass({ 'sensor.a': oven('a'), 'sensor.b': oven('b') });
+    expect(text(await mount(two.hass))).toContain('Choose an oven in the card settings');
+    expect(text(await mount(fakeHass({}).hass))).toContain('Choose an oven in the card settings');
+    expect(text(await mount(two.hass, { entity: 'sensor.b' }))).toContain('Oven off');
+  });
+  it('calls the action on the chosen oven, on release only', async () => {
+    const { hass, calls } = fakeHass({ 'sensor.a': oven('a'), 'sensor.b': oven('b') });
+    const card = await mount(hass, { entity: 'sensor.b' });
+    const b = button(card, 'preset-20');
+    pointer(b, 'pointerdown', 10, 10);
+    expect(calls).toEqual([]);
+    pointer(b, 'pointerup', 12, 11);
+    expect(calls).toEqual([['oven_cook', 'set_plan', { plan: '20' }, { entity_id: 'sensor.b' }]]);
+    pointer(b, 'pointerdown', 10, 10);
+    pointer(b, 'pointerup', 10, 90); // a scroll
+    expect(calls).toHaveLength(1);
+  });
+  it('repeated history rows of one state make one band', async () => {
+    const state = oven('oven', 'cooking', { plan: '30', stage: 1, ends_at: iso(-1200), phase: 'preheated' });
+    const { hass } = fakeHass(
+      {
+        'sensor.oven_state': state,
+        'sensor.oven_power': { state: '0.4', attributes: { unit_of_measurement: 'kW' } },
+      },
+      {
+        'sensor.oven_state': [
+          [600, 'cooking'],
+          [400, 'cooking'],
+          [200, 'cooking'],
+        ],
+        'sensor.oven_renamed_stage': [[600, '1']],
+        'sensor.oven_power': [[600, '2.4']],
+      },
+    );
+    const card = await mount(hass);
+    const labels = [...card.shadowRoot!.querySelectorAll('.graph text.gt')].map((t) => t.textContent);
+    expect(labels).toEqual(['2.4 kW', '1']);
+    expect(text(card)).toContain('Oven at 0.4 kW');
+  });
+  it('the custom editor opens and sends a plan', async () => {
+    const { hass, calls } = fakeHass({ 'sensor.oven_state': oven('oven') });
+    const card = await mount(hass);
+    pointer(button(card, 'custom'), 'pointerdown', 1, 1);
+    pointer(button(card, 'custom'), 'pointerup', 1, 1);
+    await card.updateComplete;
+    pointer(card.shadowRoot!.querySelector('[data-ed="confirm"]')!, 'pointerdown', 1, 1);
+    expect(calls).toEqual([['oven_cook', 'set_plan', { plan: '20' }, { entity_id: 'sensor.oven_state' }]]);
+  });
+  it('is listed in the card picker and takes the full width', () => {
+    const w = window as unknown as { customCards: { type: string }[] };
+    expect(w.customCards.map((c) => c.type)).toContain('oven-cook-card');
+    expect((document.createElement('oven-cook-card') as OvenCookCard).getGridOptions().columns).toBe(12);
+  });
+});
+
+describe('editor', () => {
+  it('offers only ovens', () => {
+    const { hass } = fakeHass({ 'sensor.a': oven('a'), 'sensor.other': { state: '1', attributes: {} } });
+    const [entity] = editorSchema(hass);
+    expect(entity.selector).toEqual({ entity: { include_entities: ['sensor.a'] } });
+  });
+  it('clearing a field removes its key, and other keys survive', () => {
+    const previous = {
+      type: 'custom:oven-cook-card',
+      entity: 'sensor.a',
+      history_minutes: 60,
+      grid_options: { columns: 6 },
+    };
+    expect(fromForm({ entity: '', history_minutes: undefined }, previous)).toEqual({
+      type: 'custom:oven-cook-card',
+      grid_options: { columns: 6 },
+    });
+  });
+});

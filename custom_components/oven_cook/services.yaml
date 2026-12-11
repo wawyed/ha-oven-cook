@@ -1,0 +1,35 @@
+set_plan:
+  target: &cook
+    entity:
+      integration: oven_cook
+      domain: sensor
+      device_class: enum
+  fields:
+    plan:
+      required: true
+      example: "10+15"
+      selector:
+        text:
+start:
+  target: *cook
+  fields:
+    plan:
+      example: "20"
+      selector:
+        text:
+continue:
+  target: *cook
+extend:
+  target: *cook
+  fields:
+    minutes:
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+clear:
+  target: *cook
+dismiss:
+  target: *cook

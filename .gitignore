@@ -1,0 +1,7 @@
+.superpowers/
+node_modules/
+__pycache__/
+*.pyc
+docs/_build/
+.pytest_cache/
+.playwright-mcp/

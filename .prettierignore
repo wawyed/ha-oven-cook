@@ -1,0 +1,5 @@
+custom_components/
+tests/python/
+docs/_build/
+.superpowers/
+package-lock.json

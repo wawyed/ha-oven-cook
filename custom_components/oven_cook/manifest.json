@@ -1,0 +1,13 @@
+{
+  "domain": "oven_cook",
+  "name": "Oven Cook",
+  "after_dependencies": ["mobile_app"],
+  "codeowners": ["@wawyed"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://wawyed.github.io/ha-oven-cook/",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/wawyed/ha-oven-cook/issues",
+  "version": "1.0.0"
+}

@@ -1,0 +1,126 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Oven Cook",
+        "data": {
+          "name": "Name",
+          "power_sensor": "Power sensor",
+          "phones": "Phones to notify",
+          "click_page": "Page a notification opens",
+          "notify_on": "Tell me when the oven is switched on",
+          "heat_w": "Heating above",
+          "cut_w": "Preheated below",
+          "off_w": "Off below"
+        },
+        "data_description": {
+          "power_sensor": "The oven's power draw, in W or kW.",
+          "click_page": "A dashboard path such as /lovelace/oven. Leave empty for no link."
+        }
+      }
+    },
+    "error": {
+      "threshold_order": "Off must be below preheated, and preheated below heating."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Oven Cook",
+        "data": {
+          "name": "Name",
+          "power_sensor": "Power sensor",
+          "phones": "Phones to notify",
+          "click_page": "Page a notification opens",
+          "notify_on": "Tell me when the oven is switched on",
+          "heat_w": "Heating above",
+          "cut_w": "Preheated below",
+          "off_w": "Off below"
+        },
+        "data_description": {
+          "power_sensor": "The oven's power draw, in W or kW.",
+          "click_page": "A dashboard path such as /lovelace/oven. Leave empty for no link."
+        }
+      }
+    },
+    "error": {
+      "threshold_order": "Off must be below preheated, and preheated below heating."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "idle": "Idle",
+          "planned": "Planned",
+          "cooking": "Cooking",
+          "turn_food": "Turn the food",
+          "done": "Done"
+        }
+      },
+      "stage": {
+        "name": "Stage"
+      },
+      "stage_end": {
+        "name": "Stage ends"
+      },
+      "phase": {
+        "name": "Phase",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "preheating": "Preheating",
+          "preheated": "Preheated"
+        }
+      },
+      "preheat_time": {
+        "name": "Preheat time"
+      }
+    }
+  },
+  "services": {
+    "set_plan": {
+      "name": "Set plan",
+      "description": "Plan a cook without starting it.",
+      "fields": {
+        "plan": {
+          "name": "Plan",
+          "description": "Minutes per stage joined with plus, such as 10+10."
+        }
+      }
+    },
+    "start": {
+      "name": "Start",
+      "description": "Dinner in: start the first stage.",
+      "fields": {
+        "plan": {
+          "name": "Plan",
+          "description": "Optional plan to use instead of the stored one."
+        }
+      }
+    },
+    "continue": {
+      "name": "Continue",
+      "description": "Start the next stage after turning the food."
+    },
+    "extend": {
+      "name": "Extend",
+      "description": "Add time to the running stage or a finished cook.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Minutes to add."
+        }
+      }
+    },
+    "clear": {
+      "name": "Cancel",
+      "description": "Cancel the plan or the cook."
+    },
+    "dismiss": {
+      "name": "Dismiss",
+      "description": "Dismiss a finished cook."
+    }
+  }
+}
