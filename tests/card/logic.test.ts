@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { validate } from '../../src/config';
-import { bands, trace, graphSvg } from '../../src/graph';
+import { bands, probe, trace, graphSvg } from '../../src/graph';
 import { formatPlan, parsePlan } from '../../src/plan';
 import { animSync, ringSvg } from '../../src/ring';
 import { editorConfirm, view, type ViewInput } from '../../src/view';
@@ -361,5 +361,34 @@ describe('config and small rules', () => {
     expect(animSync(48000)).toBe('--oc-spin-at:-0ms;--oc-pulse-at:-0ms');
     expect(animSync(49000)).toBe('--oc-spin-at:-1000ms;--oc-pulse-at:-1000ms');
     expect(animSync(50500)).toBe('--oc-spin-at:-100ms;--oc-pulse-at:-900ms');
+  });
+});
+
+describe('graph hover probe', () => {
+  test('gives the held power reading and the band name at a moment', () => {
+    const bs = bands(PHASES, STATES, STAGES, min(0), min(45));
+    const heat = bs.find((b) => b.kind === 'heating')!;
+    const r = probe(
+      [
+        { t: min(0), w: 0 },
+        { t: heat.from, w: 2400 },
+      ],
+      bs,
+      (heat.from + heat.to) / 2,
+    );
+    expect(r.label).toBe('Heating');
+    expect(r.w).toBe(2400);
+    const stage = bs.find((b) => b.kind === 'stage')!;
+    expect(probe([], bs, stage.from + 1).label).toBe(`Stage ${stage.label}`);
+  });
+  test('no reading before the first, no label outside every band', () => {
+    const r = probe([{ t: min(5), w: 100 }], [], min(1));
+    expect(r).toEqual({ t: min(1), w: null, label: null });
+  });
+  test('the graph draws the probe only while hovered', () => {
+    const g = (hover: number | null) =>
+      graphSvg([{ t: min(0), w: 100 }], PHASES, STATES, STAGES, min(0), min(45), 'u', hover);
+    expect(g(null)).not.toContain('gp');
+    expect(g(0.5)).toContain('class="gt gp"');
   });
 });

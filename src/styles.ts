@@ -12,7 +12,8 @@ export const styles = css`
   .rt { fill: var(--primary-text-color); font-variant-numeric: tabular-nums; font-family: inherit; }
   .rs, .gt { fill: var(--secondary-text-color); font-family: inherit; }
   .gt { font-size: 9.5px; }
-  .graph { display: block; margin-top: 12px; }
+  .graph { display: block; margin-top: 12px; touch-action: pan-y; }
+  .gp { fill: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   button { font: inherit; font-size: 14px; color: var(--primary-text-color); background: var(--secondary-background-color, #eee);
            border: 0; border-radius: 10px; padding: 8px 10px; flex: 1; cursor: pointer; white-space: nowrap; }

@@ -145,6 +145,35 @@ export function trace(
   return runs.map((r) => r.join(' '));
 }
 
+const BAND_NAME = {
+  heating: 'Heating',
+  preheated: 'Preheated',
+  turn: 'Turn the food',
+  done: 'Done',
+} as const;
+
+/** What the graph shows at time t: the power reading held at that moment (null before the first) and the band name. */
+export function probe(
+  power: Sample[],
+  bs: Band[],
+  t: number,
+): { t: number; w: number | null; label: string | null } {
+  let w: number | null = null;
+  for (const p of power) {
+    if (p.t > t) break;
+    w = p.w;
+  }
+  const b = bs.find((x) => t >= x.from && t < x.to);
+  const label = !b
+    ? null
+    : b.kind === 'stage'
+      ? b.label
+        ? `Stage ${b.label}`
+        : 'Cooking'
+      : BAND_NAME[b.kind];
+  return { t, w, label };
+}
+
 /** The power graph: phase bands, the trace coloured inside each band, stage labels and a kW scale line. */
 export function graphSvg(
   power: Sample[],
@@ -154,6 +183,7 @@ export function graphSvg(
   from: number,
   to: number,
   uid: string,
+  hover: number | null = null,
 ): string {
   const W = 300;
   const H = 56;
@@ -196,5 +226,21 @@ export function graphSvg(
     const x = Math.min(W - half, Math.max(half, (X(b.from) + X(b.to)) / 2));
     h += `<text x="${x.toFixed(1)}" y="67" text-anchor="middle" class="gt">${esc(label)}</text>`;
   });
+  if (hover !== null) {
+    const t = from + hover * (to - from);
+    const pr = probe(power, bs, t);
+    const x = (hover * W).toFixed(1);
+    const clock = new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const text = [clock, pr.w === null ? 'no reading' : `${Math.round(pr.w)} W`, pr.label]
+      .filter(Boolean)
+      .join(' · ');
+    const bw = text.length * 4.6 + 8;
+    const bx = Math.min(W - bw, Math.max(0, hover * W - bw / 2));
+    h += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="var(--primary-text-color)" stroke-opacity=".5" stroke-dasharray="2 2"/>`;
+    if (pr.w !== null)
+      h += `<circle cx="${x}" cy="${(H - Math.min(1, Math.max(0, pr.w / maxW)) * H).toFixed(1)}" r="2.6" fill="var(--primary-text-color)"/>`;
+    h += `<rect x="${bx.toFixed(1)}" y="11" width="${bw.toFixed(1)}" height="14" rx="4" fill="var(--card-background-color, #fff)" stroke="var(--oc-track)"/>`;
+    h += `<text x="${(bx + bw / 2).toFixed(1)}" y="21" text-anchor="middle" class="gt gp">${esc(text)}</text>`;
+  }
   return `${h}</svg>`;
 }

@@ -43,7 +43,12 @@ let uidCounter = 0;
 
 export class OvenCookCard extends LitElement {
   static styles = styles;
-  static properties = { hass: { attribute: false }, _config: { state: true }, _tick: { state: true } };
+  static properties = {
+    hass: { attribute: false },
+    _config: { state: true },
+    _tick: { state: true },
+    _hover: { state: true },
+  };
 
   static getConfigElement() {
     return document.createElement('oven-cook-card-editor');
@@ -55,6 +60,7 @@ export class OvenCookCard extends LitElement {
   declare hass?: Hass;
   declare private _config?: Config;
   declare private _tick: number;
+  declare private _hover: number | null; // pointer position across the graph, 0..1; a fraction so it survives the redraw
 
   private _uid = `oc${++uidCounter}`;
   private _samples: { power: Sample[]; states: StateSample[]; stages: StageSample[]; phases: StateSample[] } =
@@ -79,6 +85,7 @@ export class OvenCookCard extends LitElement {
   constructor() {
     super();
     this._tick = 0;
+    this._hover = null;
   }
 
   setConfig(config: unknown) {
@@ -110,7 +117,23 @@ export class OvenCookCard extends LitElement {
       if ((e as MouseEvent).detail === 0) this._press(e as PointerEvent, false); // keyboard
     });
     root.addEventListener('pointerup', (e) => this._release(e as PointerEvent));
-    root.addEventListener('pointerleave', () => this._stopRepeat());
+    const hover = (e: Event) => {
+      const g = e.composedPath().find((n) => n instanceof Element && n.classList.contains('graph')) as
+        Element | undefined;
+      if (!g) {
+        this._hover = null;
+        return;
+      }
+      const r = g.getBoundingClientRect();
+      this._hover =
+        r.width > 0 ? Math.min(1, Math.max(0, ((e as PointerEvent).clientX - r.left) / r.width)) : null;
+    };
+    root.addEventListener('pointermove', hover);
+    root.addEventListener('pointerdown', hover);
+    root.addEventListener('pointerleave', () => {
+      this._stopRepeat();
+      this._hover = null;
+    });
     root.addEventListener('pointercancel', () => {
       this._stopRepeat();
       this._down = null;
@@ -241,6 +264,7 @@ export class OvenCookCard extends LitElement {
                   to - this._config.history_minutes * 60000,
                   to,
                   this._uid,
+                  this._hover,
                 ),
               )}
               <div class="btns">
