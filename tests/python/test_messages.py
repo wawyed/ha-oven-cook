@@ -117,3 +117,12 @@ def test_preheated():
         "title": "Oven", "message": "Oven is preheated",
         "data": {**base, "actions": [{"action": "OVEN_COOK_DINNER_IN_e1", "title": "Dinner in (25 min)"}]},
     }
+
+
+def test_a_short_estimate_is_ready_soon_at_once():
+    c = ctx(Cook())
+    c.heat_since, c.preheat_minutes = NOW - 180, 2.5
+    message = m.preheating_messages(c)[-1]
+    assert (message["message"], message["data"]["when"]) == ("Ready soon", -180)
+    assert message["title"] == "Oven" + NBSP * 3
+    assert message["data"]["channel"] == "Oven quiet" and "timeout" not in message["data"]

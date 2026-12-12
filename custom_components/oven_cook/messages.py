@@ -22,10 +22,16 @@ class Context:
     click_page: str
     previous_state: str
     early: bool = False  # the cook was finished by a tap: no need to ring
+    heat_since: float | None = None
+    preheat_minutes: float | None = None
 
 
 def cook_tag(entry_id: str) -> str:
     return f"oven_cook_{entry_id}"
+
+
+def preheat_tag(entry_id: str) -> str:
+    return f"oven_preheat_{entry_id}"
 
 
 def action_id(name: str, entry_id: str) -> str:
@@ -40,22 +46,31 @@ def _clear(ctx: Context) -> dict:
     return {"message": "clear_notification", "data": {"tag": cook_tag(ctx.entry_id)}}
 
 
-def _countdown(ctx: Context, left: int) -> dict:
-    stage = ctx.cook.stage
-    title = "Continue" if stage < len(ctx.cook.plan) else "Finish"
-    done = dt_util.as_local(dt_util.utc_from_timestamp(ctx.cook.ends_at)).strftime("%H:%M")
+def _hhmm(timestamp: float) -> str:
+    return dt_util.as_local(dt_util.utc_from_timestamp(timestamp)).strftime("%H:%M")
+
+
+def _live(ctx: Context, tag: str, message: str, when: int, actions: list[dict]) -> dict:
+    """A quiet notification with a timer: counts down to `when` seconds from now, or up from a negative one."""
     return {
         "title": ctx.name + NBSP3,
-        "message": f"Done at {done}",
+        "message": message,
         "data": {
-            "tag": cook_tag(ctx.entry_id), "live_update": True, "persistent": True, "sticky": "true",
-            "alert_once": True, "chronometer": True, "when": left, "when_relative": True,
+            "tag": tag, "live_update": True, "persistent": True, "sticky": "true",
+            "alert_once": True, "chronometer": True, "when": when, "when_relative": True,
             # no timeout: an expired notification is reported as dismissed and would be taken for a swipe
             "channel": QUIET, "importance": "low", "visibility": "public", "notification_icon": "mdi:stove",
             **_link(ctx), "ttl": 0, "priority": "high",
-            "actions": [{"action": action_id(f"NEXT{stage}", ctx.entry_id), "title": title}],
+            **({"actions": actions} if actions else {}),
         },
     }
+
+
+def _countdown(ctx: Context, left: int) -> dict:
+    stage = ctx.cook.stage
+    title = "Continue" if stage < len(ctx.cook.plan) else "Finish"
+    actions = [{"action": action_id(f"NEXT{stage}", ctx.entry_id), "title": title}]
+    return _live(ctx, cook_tag(ctx.entry_id), f"Done at {_hhmm(ctx.cook.ends_at)}", left, actions)
 
 
 def _alarm(ctx: Context, trigger: str, message: str, action: str, title: str) -> dict:
@@ -109,6 +124,21 @@ def turned_on_message(ctx: Context) -> dict:
             "actions": _dinner_in(ctx, "Start now"),
         },
     }
+
+
+def preheat_clear(ctx: Context) -> dict:
+    return {"message": "clear_notification", "data": {"tag": preheat_tag(ctx.entry_id)}}
+
+
+def preheating_messages(ctx: Context) -> list[dict]:
+    """The live preheating notification, in place of "Oven is on"."""
+    due = None if ctx.preheat_minutes is None else ctx.heat_since + ctx.preheat_minutes * 60
+    if due is not None and due > ctx.now:
+        message, when = f"Ready about {_hhmm(due)}", int(due - ctx.now)
+    else:
+        message, when = "Preheating" if due is None else "Ready soon", -int(ctx.now - ctx.heat_since)
+    turned_on = {"message": "clear_notification", "data": {"tag": f"oven_on_{ctx.entry_id}"}}
+    return [turned_on, _live(ctx, preheat_tag(ctx.entry_id), message, when, _dinner_in(ctx, "Start now"))]
 
 
 def preheated_message(ctx: Context) -> dict:

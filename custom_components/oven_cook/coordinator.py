@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
 )
 from .phase import PhaseTracker, Thresholds
+from .plan import format_plan
 
 PLAN_TIMEOUT = 3 * 3600  # a plan nobody started
 DONE_CLEARS = 300  # oven off this long after a finished cook
@@ -67,6 +68,8 @@ class OvenCoordinator:
         self._high_since: float | None = None
         self._off_since: float | None = None
         self._off_sent = False
+        self._preheat_key: str | None = None  # what the preheating notification shows; None: there is none
+        self._preheat_dismissed = False  # swiped away: stays away for this use
         self._ready = False  # cook deadlines wait for Home Assistant to have started
         self._timer: CALLBACK_TYPE | None = None
         self._stopped = False
@@ -89,6 +92,8 @@ class OvenCoordinator:
         self._used_preheat = data.get("used_preheat", False)
         self._off_since = data.get("off_since")
         self._off_sent = data.get("off_sent", False)
+        self._preheat_key = data.get("preheat_key")
+        self._preheat_dismissed = data.get("preheat_dismissed", False)
         self.previous_state = self.cook.state
 
     @callback
@@ -115,7 +120,7 @@ class OvenCoordinator:
 
     @callback
     def async_add_event_listener(self, listener: Callable[[str], None]) -> CALLBACK_TYPE:
-        """Kinds: state, time, oven_off, turned_on, preheated."""
+        """Kinds: state, time, oven_off, turned_on, preheating, preheating_end, preheated."""
         self._event_listeners.append(listener)
         return lambda: self._event_listeners.remove(listener)
 
@@ -127,6 +132,12 @@ class OvenCoordinator:
             self._cook_changed(before, early=name == "finish_stage")
             self._process()
         return done
+
+    @callback
+    def async_dismiss_preheat(self) -> None:
+        if self._preheat_key is not None:
+            self._preheat_dismissed = True
+            self._store.async_delay_save(self._data, 1)
 
     @staticmethod
     def now() -> float:
@@ -216,10 +227,11 @@ class OvenCoordinator:
                 self._off_sent = True
                 self._emit("oven_off")
             if now >= self._off_since + USE_ENDS:
-                self._used_on = self._used_preheat = False
+                self._used_on = self._used_preheat = self._preheat_dismissed = False
 
         if self._ready:
             self._process_cook(now)
+            self._process_preheat(now)
 
         for update in list(self._listeners):
             update()
@@ -237,6 +249,35 @@ class OvenCoordinator:
             if now >= max(self._off_since, c.changed_at) + DONE_CLEARS:
                 machine.dismiss(c, now)
         self._cook_changed(before)
+
+    def _preheat_end(self) -> float:
+        """When a run that never cuts out stops being called preheating."""
+        return self.tracker.heat_since + self.thresholds.hold_s + PREHEAT_TIMEOUT
+
+    def _preheat_due(self) -> float | None:
+        """When the estimate says the oven will be hot."""
+        estimate = self.preheat_minutes
+        return None if estimate is None else self.tracker.heat_since + estimate * 60
+
+    def _process_preheat(self, now: float) -> None:
+        key = None
+        if (
+            self.tracker.phase == "preheating"
+            and not self._used_preheat
+            and self.cook.state in ("idle", "planned")
+            and now < self._preheat_end()
+        ):
+            due = self._preheat_due()
+            mode = "up" if due is None else "down" if now < due else "soon"
+            plan = format_plan(self.cook.plan) if self.cook.state == "planned" else ""
+            key = f"{mode}:{plan}"
+        if key == self._preheat_key:
+            return
+        self._preheat_key = key
+        if key is None:
+            self._emit("preheating_end")
+        elif not self._preheat_dismissed:
+            self._emit("preheating")
 
     def _snapshot(self) -> tuple[str, int, float | None]:
         return self.cook.state, self.cook.stage, self.cook.ends_at
@@ -258,6 +299,8 @@ class OvenCoordinator:
         self._cancel_timer()
         c = self.cook
         due = [self.tracker.next_deadline()]
+        if self.tracker.phase == "preheating":
+            due += [self._preheat_due(), self._preheat_end()]
         if self._high_since is not None and not self._used_on:
             due.append(self._high_since + TURNED_ON)
         if self._off_since is not None:
@@ -289,4 +332,6 @@ class OvenCoordinator:
             "used_preheat": self._used_preheat,
             "off_since": self._off_since,
             "off_sent": self._off_sent,
+            "preheat_key": self._preheat_key,
+            "preheat_dismissed": self._preheat_dismissed,
         }

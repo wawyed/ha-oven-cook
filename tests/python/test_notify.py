@@ -68,13 +68,14 @@ async def test_a_swipe_sends_it_again(hass, freezer, phone):
 async def test_switched_on_and_preheated(hass, freezer, phone):
     oven = await load(hass, freezer)
     await oven.preheat()
-    assert sent(phone) == ["Tap to set the timer.", "Oven is preheated"]
+    assert sent(phone) == [
+        "Tap to set the timer.", "clear_notification", "Preheating", "Oven is preheated", "clear_notification"]
 
 
 async def test_switched_on_message_can_be_turned_off(hass, freezer, phone):
     oven = await load(hass, freezer, notify_on=False)
     await oven.preheat()
-    assert sent(phone) == ["Oven is preheated"]
+    assert sent(phone) == ["clear_notification", "Preheating", "Oven is preheated", "clear_notification"]
 
 
 async def test_not_told_the_oven_is_on_during_a_cook(hass, freezer, phone):
@@ -131,3 +132,80 @@ async def test_the_countdown_button_ends_the_stage(hass, freezer, phone):
     await oven.command("extend")
     await oven.advance(300)
     assert phone[-1].data["data"]["channel"] == "alarm_stream"
+
+
+def preheats(calls, oven):
+    tag = f"oven_preheat_{oven.entry.entry_id}"
+    return [c.data for c in calls if c.data.get("data", {}).get("tag") == tag]
+
+
+async def start_preheating(oven):
+    await oven.set_power(2400)
+    await oven.advance(180)
+
+
+async def switch_off(oven):
+    await oven.set_power(0)
+    await oven.advance(300)
+
+
+async def test_preheating_counts_up_then_down_once_there_is_an_estimate(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    await start_preheating(oven)
+    [first] = preheats(phone, oven)
+    assert (first["message"], first["data"]["when"]) == ("Preheating", -180)
+    await oven.advance(300)
+    await oven.set_power(150)  # 8 minutes: the estimate
+    assert preheats(phone, oven)[-1]["message"] == "clear_notification"
+    await switch_off(oven)
+    phone.clear()
+    await start_preheating(oven)
+    [down] = preheats(phone, oven)
+    assert down["message"].startswith("Ready about ")
+    assert down["data"]["when"] == 300 and down["data"]["chronometer"]
+    await oven.advance(300)
+    soon = preheats(phone, oven)[-1]
+    assert (soon["message"], soon["data"]["when"]) == ("Ready soon", -480)
+
+
+async def test_it_replaces_oven_is_on_and_keeps_start_now(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    await oven.command("set_plan", plan=[10])
+    await start_preheating(oven)
+    cleared = {"message": "clear_notification", "data": {"tag": f"oven_on_{oven.entry.entry_id}"}}
+    assert cleared in [c.data for c in phone]
+    assert preheats(phone, oven)[-1]["data"]["actions"][0]["title"] == "Start now (10 min)"
+
+
+@pytest.mark.parametrize("end", ["off", "cook", "limit", "unavailable"])
+async def test_the_preheat_notification_is_removed(hass, freezer, phone, end):
+    oven = await load(hass, freezer)
+    await start_preheating(oven)
+    if end == "off":
+        await oven.set_power(0)
+    elif end == "cook":
+        await oven.command("start", plan=[10])
+    else:
+        if end == "unavailable":
+            await oven.set_power("unavailable")
+        await oven.advance(45 * 60)
+    assert preheats(phone, oven)[-1]["message"] == "clear_notification"
+
+
+async def test_a_swiped_preheat_notification_stays_away(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    await start_preheating(oven)
+    await fire(hass, "mobile_app_notification_cleared", tag=f"oven_preheat_{oven.entry.entry_id}")
+    phone.clear()
+    await oven.command("set_plan", plan=[10])  # would otherwise redraw it with Start now
+    assert not preheats(phone, oven)
+
+
+async def test_a_reload_mid_preheat_does_not_resend(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    await start_preheating(oven)
+    phone.clear()
+    await oven.reload()
+    assert not preheats(phone, oven)
+    await oven.set_power(0)
+    assert preheats(phone, oven)[-1]["message"] == "clear_notification"

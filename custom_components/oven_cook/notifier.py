@@ -33,6 +33,7 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
             power_w=coordinator.power_w, off_w=coordinator.thresholds.off_w,
             click_page=config.get(CONF_CLICK_PAGE, ""), previous_state=coordinator.previous_state,
             early=coordinator.finished_early,
+            heat_since=coordinator.tracker.heat_since, preheat_minutes=coordinator.preheat_minutes,
         )
 
     async def send(batch: list[dict]) -> None:
@@ -51,7 +52,11 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
 
     @callback
     def on_event(kind: str) -> None:
-        if kind == "preheated":
+        if kind == "preheating":
+            queue(messages.preheating_messages(context()))
+        elif kind == "preheating_end":
+            queue([messages.preheat_clear(context())])
+        elif kind == "preheated":
             queue([messages.preheated_message(context())])
         elif kind == "turned_on":
             if config.get(CONF_NOTIFY_ON, True) and coordinator.cook.state in ("idle", "planned"):
@@ -66,6 +71,9 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
 
     @callback
     def on_cleared(event: Event) -> None:
+        if event.data.get("tag") == messages.preheat_tag(entry_id):
+            coordinator.async_dismiss_preheat()
+            return
         if event.data.get("tag") != messages.cook_tag(entry_id):
             return
         # A dismissed countdown carries `chronometer`; it must not replace "Turn the food" or "Dinner's ready".
