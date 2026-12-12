@@ -347,16 +347,13 @@ export class OvenCookCard extends LitElement {
     clearInterval(this._repeat);
   }
 
-  private _nextAt = 0;
+  private _calledAt = 0;
 
   private _button(id: string) {
     const b = this._view?.buttons.find((x) => x.id === id);
     if (!b) return;
-    if (id === 'next') {
-      // the card redraws for the next stage under the finger: a double tap must not end that one too
-      if (Date.now() - this._nextAt < 2000) return;
-      this._nextAt = Date.now();
-    }
+    // Continue / Finish appears where Dinner in, Continue and +5 min were: a double tap must not end a stage
+    if (id === 'next' && Date.now() - this._calledAt < 2000) return;
     if (b.edit) {
       const plan = this._plan();
       this._stages = plan.length ? plan : [20];
@@ -390,6 +387,7 @@ export class OvenCookCard extends LitElement {
   }
 
   private _call(call: Call) {
+    this._calledAt = Date.now();
     const [domain, service] = call.service.split('.');
     void this.hass!.callService(domain, service, call.data ?? {}, { entity_id: this._entity });
   }

@@ -120,6 +120,25 @@ describe('card', () => {
     await tap();
     expect(calls[1]).toEqual(['oven_cook', 'finish_stage', { stage: 2 }, { entity_id: 'sensor.oven_state' }]);
   });
+  it.each([
+    ['dinner-in', oven('oven', 'planned', { plan: '30', phase: 'preheated' })],
+    ['continue', oven('oven', 'turn_food', { plan: '10+15', stage: 1, phase: 'preheated' })],
+    ['extend', oven('oven', 'done', { plan: '30', stage: 1, phase: 'preheated' })],
+  ])('a double tap on %s does not end the stage it starts', async (first, before) => {
+    const { hass, calls } = fakeHass({ 'sensor.oven_state': before });
+    const card = await mount(hass);
+    const tap = async (id: string) => {
+      pointer(button(card, id), 'pointerdown', 1, 1);
+      pointer(button(card, id), 'pointerup', 1, 1);
+      await card.updateComplete;
+    };
+    await tap(first);
+    const cooking = oven('oven', 'cooking', { plan: '10+15', stage: 1, ends_at: iso(-600) });
+    card.hass = { ...hass, states: { 'sensor.oven_state': cooking } };
+    await card.updateComplete;
+    await tap('next');
+    expect(calls).toHaveLength(1);
+  });
   it('repeated history rows of one state make one band', async () => {
     const state = oven('oven', 'cooking', { plan: '30', stage: 1, ends_at: iso(-1200), phase: 'preheated' });
     const { hass } = fakeHass(
