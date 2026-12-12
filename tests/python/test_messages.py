@@ -30,6 +30,7 @@ def countdown():
             "chronometer": True, "when": 600, "when_relative": True, "channel": "Oven quiet", "importance": "low",
             "visibility": "public", "notification_icon": "mdi:stove", "clickAction": "/lovelace/oven", "ttl": 0,
             "priority": "high",
+            "actions": [{"action": "OVEN_COOK_NEXT1_e1", "title": "Continue"}],
         },
     }
 

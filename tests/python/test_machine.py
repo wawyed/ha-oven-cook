@@ -87,3 +87,22 @@ def test_clear_cancels_and_keeps_the_plan():
     c = cooking()
     assert m.clear(c, 50)
     assert (c.state, c.stage, c.ends_at, c.plan, c.changed_at) == ("idle", 0, None, [10, 10], 50)
+
+
+def test_finish_stage_starts_the_next_one_in_full():
+    c = m.Cook("cooking", [10, 15], 1, 700.0, 100.0)
+    assert m.finish_stage(c, 200.0, stage=1)
+    assert (c.state, c.stage, c.ends_at) == ("cooking", 2, 200.0 + 900)
+
+
+def test_finish_stage_on_the_last_stage_is_done():
+    c = m.Cook("cooking", [10], 1, 700.0, 100.0)
+    assert m.finish_stage(c, 200.0)
+    assert (c.state, c.ends_at) == ("done", None)
+
+
+def test_finish_stage_ignores_a_stale_stage_and_other_states():
+    c = m.Cook("cooking", [10, 15], 2, 700.0, 100.0)
+    assert not m.finish_stage(c, 200.0, stage=1)
+    for state in ("idle", "planned", "turn_food", "done"):
+        assert not m.finish_stage(m.Cook(state, [10, 15], 1), 200.0)

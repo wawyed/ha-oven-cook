@@ -6,10 +6,11 @@ Sent to every phone chosen in the setup.
 | --------------------------------------------- | ---------------------------------------------- | ----------------------------------- |
 | The oven is switched on (once per use)        | "Oven is on. Tap to set the timer."            | **Start now**, if a plan is waiting |
 | Preheated (once per use, on the alarm stream) | "Oven is preheated"                            | **Dinner in**, if a plan is waiting |
-| Cooking                                       | A live countdown with the time it will be done |                                     |
+| Cooking                                       | A live countdown with the time it will be done | **Continue**, or **Finish**         |
 | A stage ends                                  | "Turn the food", with the next stage's length  | **Continue**                        |
 | The last stage ends                           | "Dinner's ready"                               | **+5 min**                          |
 
+- After **Finish**, "Dinner's ready" arrives quietly, without the alarm stream.
 - A swiped cook notification comes back quietly. "Dinner's ready" goes when the oven is switched off.
 - A preheat with no thermostat cut-out within 45 minutes is not announced.
 

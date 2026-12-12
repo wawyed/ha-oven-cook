@@ -1,4 +1,4 @@
-"""The actions: oven_cook.set_plan, start, continue, extend, clear, dismiss."""
+"""The actions: oven_cook.set_plan, start, continue, finish_stage, extend, clear, dismiss."""
 
 import voluptuous as vol
 from homeassistant.exceptions import ServiceValidationError
@@ -13,6 +13,7 @@ ACTIONS = {
     "set_plan": ("set_plan", {vol.Required("plan"): cv.string}),
     "start": ("start", {vol.Optional("plan"): cv.string}),
     "continue": ("resume", {}),
+    "finish_stage": ("finish_stage", {vol.Optional("stage"): vol.Coerce(int)}),
     "extend": ("extend", {vol.Optional("minutes", default=5): vol.Coerce(int)}),
     "clear": ("clear", {}),
     "dismiss": ("dismiss", {}),
@@ -27,7 +28,7 @@ def async_register_actions() -> None:
 
 def _handler(command: str):
     async def handle(entity, call) -> None:
-        data = {k: v for k, v in call.data.items() if k in ("plan", "minutes")}
+        data = {k: v for k, v in call.data.items() if k in ("plan", "minutes", "stage")}
         if data.get("plan"):
             try:
                 data["plan"] = parse_plan(data["plan"])

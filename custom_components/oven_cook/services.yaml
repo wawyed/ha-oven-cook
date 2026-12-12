@@ -19,6 +19,14 @@ start:
         text:
 continue:
   target: *cook
+finish_stage:
+  target: *cook
+  fields:
+    stage:
+      selector:
+        number:
+          min: 1
+          max: 5
 extend:
   target: *cook
   fields:

@@ -110,3 +110,24 @@ async def test_a_stage_that_ended_while_down_is_notified(hass, freezer, phone):
     await hass.config_entries.async_setup(oven.entry.entry_id)
     await hass.async_block_till_done()
     assert sent(phone) == ["clear_notification", "Dinner's ready"]
+
+
+async def test_the_countdown_button_ends_the_stage(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    e = oven.entry.entry_id
+    await oven.command("start", plan=[10, 10])
+    assert phone[-1].data["data"]["actions"] == [{"action": f"OVEN_COOK_NEXT1_{e}", "title": "Continue"}]
+    phone.clear()
+    await fire(hass, "mobile_app_notification_action", action=f"OVEN_COOK_NEXT1_{e}")
+    # same instant, same end time: the countdown must still be redrawn
+    assert phone[-1].data["data"]["actions"] == [{"action": f"OVEN_COOK_NEXT2_{e}", "title": "Finish"}]
+    await fire(hass, "mobile_app_notification_action", action=f"OVEN_COOK_NEXT1_{e}")  # stale
+    assert oven.coordinator.cook.stage == 2
+    phone.clear()
+    await fire(hass, "mobile_app_notification_action", action=f"OVEN_COOK_NEXT2_{e}")
+    assert sent(phone) == ["clear_notification", "Dinner's ready"]
+    assert phone[-1].data["data"]["channel"] == "Oven quiet"
+    # a later stage that runs out on its own alarms again
+    await oven.command("extend")
+    await oven.advance(300)
+    assert phone[-1].data["data"]["channel"] == "alarm_stream"

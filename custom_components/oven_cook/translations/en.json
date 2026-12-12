@@ -104,6 +104,16 @@
       "name": "Continue",
       "description": "Start the next stage after turning the food."
     },
+    "finish_stage": {
+      "name": "Finish stage",
+      "description": "End the running stage now: start the next one, or finish the cook.",
+      "fields": {
+        "stage": {
+          "name": "Stage",
+          "description": "Only act if this stage is the one running."
+        }
+      }
+    },
     "extend": {
       "name": "Extend",
       "description": "Add time to the running stage or a finished cook.",

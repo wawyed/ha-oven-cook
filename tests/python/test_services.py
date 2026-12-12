@@ -67,3 +67,12 @@ async def test_an_action_changes_only_its_oven(hass, oven, freezer):
     await Oven(hass, freezer).load(name="Small oven")
     await act(hass, "start", plan="10")
     assert (state(hass), state(hass, "sensor.small_oven_state")) == ("cooking", "idle")
+
+
+async def test_finish_stage(hass, oven):
+    await act(hass, "start", plan="10+10")
+    await act(hass, "finish_stage", stage=1)
+    await act(hass, "finish_stage", stage=1)
+    assert (state(hass), oven.coordinator.cook.stage) == ("cooking", 2)
+    await act(hass, "finish_stage")
+    assert state(hass) == "done"

@@ -21,6 +21,7 @@ class Context:
     off_w: float
     click_page: str
     previous_state: str
+    early: bool = False  # the cook was finished by a tap: no need to ring
 
 
 def cook_tag(entry_id: str) -> str:
@@ -40,6 +41,8 @@ def _clear(ctx: Context) -> dict:
 
 
 def _countdown(ctx: Context, left: int) -> dict:
+    stage = ctx.cook.stage
+    title = "Continue" if stage < len(ctx.cook.plan) else "Finish"
     done = dt_util.as_local(dt_util.utc_from_timestamp(ctx.cook.ends_at)).strftime("%H:%M")
     return {
         "title": ctx.name + NBSP3,
@@ -50,12 +53,13 @@ def _countdown(ctx: Context, left: int) -> dict:
             # no timeout: an expired notification is reported as dismissed and would be taken for a swipe
             "channel": QUIET, "importance": "low", "visibility": "public", "notification_icon": "mdi:stove",
             **_link(ctx), "ttl": 0, "priority": "high",
+            "actions": [{"action": action_id(f"NEXT{stage}", ctx.entry_id), "title": title}],
         },
     }
 
 
 def _alarm(ctx: Context, trigger: str, message: str, action: str, title: str) -> dict:
-    loud = trigger == "state"
+    loud = trigger == "state" and not ctx.early
     return {
         "title": ctx.name,
         "message": message,

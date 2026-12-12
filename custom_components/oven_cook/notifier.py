@@ -8,10 +8,17 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from . import messages
 from .const import CONF_CLICK_PAGE, CONF_NOTIFY_ON, CONF_PHONES
 from .coordinator import OvenCoordinator
+from .plan import MAX_STAGES
 
 _LOGGER = logging.getLogger(__name__)
 
-ACTIONS = {"DINNER_IN": "start", "CONTINUE": "resume", "PLUS5": "extend"}
+# notification button: (machine command, its arguments)
+ACTIONS = {
+    "DINNER_IN": ("start", {}),
+    "CONTINUE": ("resume", {}),
+    "PLUS5": ("extend", {}),
+    **{f"NEXT{stage}": ("finish_stage", {"stage": stage}) for stage in range(1, MAX_STAGES + 1)},
+}
 
 
 @callback
@@ -25,6 +32,7 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
             entry_id=entry_id, name=coordinator.entry.title, cook=coordinator.cook, now=coordinator.now(),
             power_w=coordinator.power_w, off_w=coordinator.thresholds.off_w,
             click_page=config.get(CONF_CLICK_PAGE, ""), previous_state=coordinator.previous_state,
+            early=coordinator.finished_early,
         )
 
     async def send(batch: list[dict]) -> None:
@@ -52,9 +60,9 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
             queue(messages.cook_messages(context(), kind))
 
     async def on_action(event: Event) -> None:
-        for name, command in ACTIONS.items():
+        for name, (command, kwargs) in ACTIONS.items():
             if event.data.get("action") == messages.action_id(name, entry_id):
-                await coordinator.async_command(command)
+                await coordinator.async_command(command, **kwargs)
 
     @callback
     def on_cleared(event: Event) -> None:

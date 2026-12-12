@@ -55,6 +55,18 @@ def resume(c: Cook, now: float) -> bool:
     return True
 
 
+def finish_stage(c: Cook, now: float, stage: int | None = None) -> bool:
+    """End the running stage early. `stage` is the one the button was drawn for: a stale tap does nothing."""
+    if c.state != "cooking" or stage not in (None, c.stage):
+        return False
+    if c.stage < len(c.plan):
+        _run_stage(c, c.stage + 1, now)
+    else:
+        c.ends_at = None
+        _enter(c, "done", now)
+    return True
+
+
 def extend(c: Cook, now: float, minutes: int = 5) -> bool:
     add = max(1, min(minutes, 60)) * 60
     if c.state == "cooking" and c.ends_at is not None:

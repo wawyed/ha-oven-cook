@@ -60,6 +60,7 @@ class OvenCoordinator:
         self.tracker = PhaseTracker(self.thresholds)
         self.power_w: float | None = None
         self.previous_state = "idle"  # the cook state before the latest change
+        self.finished_early = False  # the latest state change was someone tapping Finish
         self._log: list[float] = []
         self._used_on = False
         self._used_preheat = False
@@ -119,11 +120,11 @@ class OvenCoordinator:
         return lambda: self._event_listeners.remove(listener)
 
     async def async_command(self, name: str, **kwargs) -> bool:
-        """Run a machine command (set_plan, start, resume, extend, clear, dismiss)."""
+        """Run a machine command (set_plan, start, resume, finish_stage, extend, clear, dismiss)."""
         before = self._snapshot()
         done = getattr(machine, name)(self.cook, now=self.now(), **kwargs)
         if done:
-            self._cook_changed(before)
+            self._cook_changed(before, early=name == "finish_stage")
             self._process()
         return done
 
@@ -237,15 +238,16 @@ class OvenCoordinator:
                 machine.dismiss(c, now)
         self._cook_changed(before)
 
-    def _snapshot(self) -> tuple[str, float | None]:
-        return self.cook.state, self.cook.ends_at
+    def _snapshot(self) -> tuple[str, int, float | None]:
+        return self.cook.state, self.cook.stage, self.cook.ends_at
 
-    def _cook_changed(self, before: tuple[str, float | None]) -> None:
-        state, ends_at = before
+    def _cook_changed(self, before: tuple[str, int, float | None], early: bool = False) -> None:
+        state = before[0]
         if self.cook.state != state:
             self.previous_state = state
+            self.finished_early = early
             self._emit("state")
-        elif self.cook.ends_at != ends_at:
+        elif self._snapshot() != before:
             self._emit("time")
 
     def _emit(self, kind: str) -> None:

@@ -7,7 +7,7 @@ Plan, run and watch an oven cook in Home Assistant, using nothing but the oven's
 - **Phase from power.** Heating, preheated or off, worked out from a power sensor. No oven connection needed.
 - **Staged cooks.** One time, or stages such as 10 minutes, turn the food, 10 minutes. A stage never starts by
   itself: after "Turn the food" it waits for **Continue**.
-- **Phone notifications** with buttons: preheated (**Dinner in**), a live countdown, turn the food
+- **Phone notifications** with buttons: preheated (**Dinner in**), a live countdown (**Continue** or **Finish**), turn the food
   (**Continue**) and dinner's ready (**+5 min**).
 - **The cook lives in Home Assistant.** Closing the dashboard or restarting does not lose it.
 - **One install.** The integration brings its card; there are no helpers, scripts or automations to add.
