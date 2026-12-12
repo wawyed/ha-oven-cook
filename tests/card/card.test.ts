@@ -100,6 +100,26 @@ describe('card', () => {
     pointer(b, 'pointerup', 10, 90); // a scroll
     expect(calls).toHaveLength(1);
   });
+  it('a second tap straight after Continue does not skip the next stage', async () => {
+    const stage = (n: number) =>
+      oven('oven', 'cooking', { plan: '10+15', stage: n, ends_at: iso(-600), phase: 'preheated' });
+    const { hass, calls } = fakeHass({ 'sensor.oven_state': stage(1) });
+    const card = await mount(hass);
+    const tap = async () => {
+      pointer(button(card, 'next'), 'pointerdown', 1, 1);
+      pointer(button(card, 'next'), 'pointerup', 1, 1);
+      await card.updateComplete;
+    };
+    await tap();
+    card.hass = { ...hass, states: { 'sensor.oven_state': stage(2) } };
+    await card.updateComplete;
+    await tap();
+    expect(calls).toHaveLength(1);
+    const later = Date.now() + 2001;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await tap();
+    expect(calls[1]).toEqual(['oven_cook', 'finish_stage', { stage: 2 }, { entity_id: 'sensor.oven_state' }]);
+  });
   it('repeated history rows of one state make one band', async () => {
     const state = oven('oven', 'cooking', { plan: '30', stage: 1, ends_at: iso(-1200), phase: 'preheated' });
     const { hass } = fakeHass(

@@ -78,6 +78,11 @@ export function view(i: ViewInput): View {
     ];
     out.warning = i.phase === 'off' ? 'Oven is off, timer still running' : null;
     out.buttons = [
+      {
+        id: 'next',
+        label: i.stage < plan.length ? 'Continue' : 'Finish',
+        call: call('oven_cook.finish_stage', { stage: i.stage }),
+      },
       { id: 'extend', label: '+5 min', call: call('oven_cook.extend', { minutes: 5 }) },
       { id: 'cancel', label: 'Cancel', call: call('oven_cook.clear') },
     ];

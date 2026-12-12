@@ -129,6 +129,13 @@ describe('view', () => {
     expect(v.lines).toEqual([`Done at ${hhmm(endsAt + 300000)}`, 'Oven at 0.4 kW']);
     expect(btn(v, '+5 min').call).toEqual({ service: 'oven_cook.extend', data: { minutes: 5 } });
   });
+  test('cooking can end the stage early', () => {
+    const at = (stage: number) =>
+      V({ cookState: 'cooking', plan: [10, 15], stage, timerEndsAt: ahead(60), phase: 'preheated' });
+    expect(labels(at(1))).toEqual(['Continue', '+5 min', 'Cancel']);
+    expect(labels(at(2))).toEqual(['Finish', '+5 min', 'Cancel']);
+    expect(btn(at(2), 'Finish').call).toEqual({ service: 'oven_cook.finish_stage', data: { stage: 2 } });
+  });
   test('one stage, and extended past its length', () => {
     const v = V({
       phase: 'preheated',
