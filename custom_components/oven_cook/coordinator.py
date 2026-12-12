@@ -70,6 +70,7 @@ class OvenCoordinator:
         self._off_sent = False
         self._preheat_key: str | None = None  # what the preheating notification shows; None: there is none
         self._preheat_dismissed = False  # swiped away: stays away for this use
+        self.preheat_now = 0.0  # the time the latest preheating decision was made at
         self._ready = False  # cook deadlines wait for Home Assistant to have started
         self._timer: CALLBACK_TYPE | None = None
         self._stopped = False
@@ -274,6 +275,7 @@ class OvenCoordinator:
         if key == self._preheat_key:
             return
         self._preheat_key = key
+        self.preheat_now = now
         if key is None:
             self._emit("preheating_end")
         elif not self._preheat_dismissed:

@@ -231,6 +231,9 @@ export class OvenCookCard extends LitElement {
     if (!oven) return html`<ha-card><div class="s">Choose an oven in the card settings</div></ha-card>`;
     const input = this._input(oven.state);
     const v = (this._view = view(input));
+    const shown = `${input.cookState}:${input.stage}`;
+    if (this._shown !== undefined && this._shown !== shown) this._changedAt = Date.now();
+    this._shown = shown;
     const ring = ringSvg(v.ring, v.accent);
     // A changed ring is a new element, which restarts its animation: resume it from the clock.
     if (ring !== this._ring) {
@@ -347,13 +350,14 @@ export class OvenCookCard extends LitElement {
     clearInterval(this._repeat);
   }
 
-  private _calledAt = 0;
+  private _changedAt = 0;
+  private _shown?: string;
 
   private _button(id: string) {
     const b = this._view?.buttons.find((x) => x.id === id);
     if (!b) return;
-    // Continue / Finish appears where Dinner in, Continue and +5 min were: a double tap must not end a stage
-    if (id === 'next' && Date.now() - this._calledAt < 2000) return;
+    // these appear under a finger aimed at the button that was there: ignore them just after a change
+    if ((id === 'next' || id === 'extend') && Date.now() - this._changedAt < 2000) return;
     if (b.edit) {
       const plan = this._plan();
       this._stages = plan.length ? plan : [20];
@@ -387,7 +391,6 @@ export class OvenCookCard extends LitElement {
   }
 
   private _call(call: Call) {
-    this._calledAt = Date.now();
     const [domain, service] = call.service.split('.');
     void this.hass!.callService(domain, service, call.data ?? {}, { entity_id: this._entity });
   }

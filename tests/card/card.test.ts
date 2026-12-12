@@ -139,6 +139,30 @@ describe('card', () => {
     await tap('next');
     expect(calls).toHaveLength(1);
   });
+  it.each([
+    ['after a tap on Finish', true],
+    ['as the timer ran out', false],
+  ])('+5 min that has just appeared %s is not pressed', async (_when, tappedFinish) => {
+    const cooking = oven('oven', 'cooking', { plan: '30', stage: 1, ends_at: iso(-1) });
+    const { hass, calls } = fakeHass({ 'sensor.oven_state': cooking });
+    const card = await mount(hass);
+    const tap = async (id: string) => {
+      pointer(button(card, id), 'pointerdown', 1, 1);
+      pointer(button(card, id), 'pointerup', 1, 1);
+      await card.updateComplete;
+    };
+    if (tappedFinish) await tap('next');
+    const done = oven('oven', 'done', { plan: '30', stage: 1 });
+    card.hass = { ...hass, states: { 'sensor.oven_state': done } };
+    await card.updateComplete;
+    const before = calls.length;
+    await tap('extend');
+    expect(calls).toHaveLength(before);
+    const later = Date.now() + 2001;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await tap('extend');
+    expect(calls).toHaveLength(before + 1);
+  });
   it('repeated history rows of one state make one band', async () => {
     const state = oven('oven', 'cooking', { plan: '30', stage: 1, ends_at: iso(-1200), phase: 'preheated' });
     const { hass } = fakeHass(

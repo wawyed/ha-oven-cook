@@ -209,3 +209,15 @@ async def test_a_reload_mid_preheat_does_not_resend(hass, freezer, phone):
     assert not preheats(phone, oven)
     await oven.set_power(0)
     assert preheats(phone, oven)[-1]["message"] == "clear_notification"
+
+
+async def test_the_preheat_message_uses_the_time_the_coordinator_decided_on(hass, freezer, phone):
+    oven = await load(hass, freezer)
+    oven.coordinator._log = [8.0]
+    await start_preheating(oven)
+    await oven.advance(299.5)  # half a second before the estimate
+    # the clock passes the estimate between the decision and the writing of the message
+    oven.coordinator._event_listeners.insert(0, lambda kind: freezer.tick(1) if kind == "preheating" else None)
+    phone.clear()
+    await oven.command("set_plan", plan=[10])
+    assert [p["message"][:12] for p in preheats(phone, oven)] == ["Ready about "]

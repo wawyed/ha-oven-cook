@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from dataclasses import replace
 
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 
@@ -53,7 +54,8 @@ def async_setup_notifier(hass: HomeAssistant, coordinator: OvenCoordinator) -> l
     @callback
     def on_event(kind: str) -> None:
         if kind == "preheating":
-            queue(messages.preheating_messages(context()))
+            # the same time the coordinator chose by, or the estimate could pass in between
+            queue(messages.preheating_messages(replace(context(), now=coordinator.preheat_now)))
         elif kind == "preheating_end":
             queue([messages.preheat_clear(context())])
         elif kind == "preheated":
