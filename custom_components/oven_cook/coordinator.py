@@ -19,7 +19,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import machine
+from . import machine, record
 from .const import (
     CONF_CUT_W,
     CONF_HEAT_W,
@@ -59,6 +59,8 @@ class OvenCoordinator:
         )
         self.cook = machine.Cook()
         self.tracker = PhaseTracker(self.thresholds)
+        self.run = record.Run()
+        self.last_cook: dict | None = None
         self.power_w: float | None = None
         self.previous_state = "idle"  # the cook state before the latest change
         self.finished_early = False  # the latest state change was someone tapping Finish
@@ -88,6 +90,10 @@ class OvenCoordinator:
             self.cook = machine.Cook(**data["cook"])
         if "tracker" in data:
             self.tracker = PhaseTracker.from_dict(self.thresholds, data["tracker"])
+        if "run" in data:
+            self.run = record.Run(**data["run"])
+            self.run.trusted = False  # readings were missed while this was not running
+        self.last_cook = data.get("last_cook")
         self._log = data.get("log", [])
         self._used_on = data.get("used_on", False)
         self._used_preheat = data.get("used_preheat", False)
@@ -186,6 +192,12 @@ class OvenCoordinator:
         watts = self.power_w = self._watts()
         before = self.tracker.phase
         self.tracker.update(watts, now)
+        record.meter_read(self.run, watts, now)
+        if self.cook.state in ("idle", "planned"):
+            if self.tracker.phase == "off":
+                record.meter_stop(self.run)
+            elif before == "off":
+                record.meter_start(self.run, watts, now)
         if before != "preheated" and self.tracker.phase == "preheated":
             self._preheated(now)
 
@@ -289,9 +301,22 @@ class OvenCoordinator:
         if self.cook.state != state:
             self.previous_state = state
             self.finished_early = early
+            self._record(state)
             self._emit("state")
         elif self._snapshot() != before:
             self._emit("time")
+
+    def _record(self, before: str) -> None:
+        """Follow a change of cook state for the last cook summary."""
+        state = self.cook.state
+        if state == "cooking" and before in ("idle", "planned"):
+            self.run.started = self.cook.changed_at
+            if self.run.wh is None:
+                record.meter_start(self.run, self.power_w, self.cook.changed_at)
+        elif state == "done":
+            self.last_cook = record.summary(self.run, self.cook) or self.last_cook
+        elif state == "idle" and before in ("cooking", "turn_food", "done"):
+            self.run = record.Run()
 
     def _emit(self, kind: str) -> None:
         for listener in list(self._event_listeners):
@@ -329,6 +354,8 @@ class OvenCoordinator:
         return {
             "cook": asdict(self.cook),
             "tracker": self.tracker.as_dict(),
+            "run": asdict(self.run),
+            "last_cook": self.last_cook,
             "log": self._log,
             "used_on": self._used_on,
             "used_preheat": self._used_preheat,

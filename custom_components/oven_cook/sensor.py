@@ -85,6 +85,7 @@ class StateSensor(OvenSensor):
     @property
     def extra_state_attributes(self) -> dict:
         c = self.coordinator
+        last = c.last_cook
         return {
             "oven_cook": True,
             "plan": format_plan(c.cook.plan),
@@ -97,6 +98,7 @@ class StateSensor(OvenSensor):
             "phase": c.tracker.phase,
             "phase_since": _iso(c.tracker.since),
             "preheat_minutes": c.preheat_minutes,
+            "last_cook": last and {**last, "finished_at": _iso(last["finished_at"])},
         }
 
     _written: dict | None = None

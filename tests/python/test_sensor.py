@@ -53,3 +53,13 @@ async def test_renamed_entities_are_followed(hass, oven):
     await hass.async_block_till_done()
     a = attrs(hass)
     assert (a["phase_entity"], a["stage_entity"]) == ("sensor.kitchen_phase", "sensor.kitchen_stage")
+
+
+async def test_last_cook_attribute(hass, oven):
+    assert attrs(hass)["last_cook"] is None
+    await oven.set_power(1000)
+    await oven.command("start", plan=[6])
+    await oven.advance(360)
+    record = attrs(hass)["last_cook"]
+    assert (record["plan"], record["minutes"], record["kwh"]) == ("6", 6, 0.1)
+    assert dt_util.parse_datetime(record["finished_at"]) == dt_util.utcnow()
