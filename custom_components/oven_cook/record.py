@@ -13,6 +13,7 @@ class Run:
     at: float = 0.0  # `wh` is up to here
     watts: float | None = None  # the reading that holds since `at`
     trusted: bool = True
+    recorded: bool = False  # what is metered is already in a summary
 
 
 def _accrue(r: Run, now: float) -> None:
@@ -43,6 +44,7 @@ def summary(r: Run, cook: Cook) -> dict | None:
     if r.started is None:
         return None
     _accrue(r, cook.changed_at)
+    r.recorded = True
     return {
         "finished_at": cook.changed_at,
         "plan": format_plan(cook.plan),

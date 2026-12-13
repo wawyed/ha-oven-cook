@@ -315,8 +315,12 @@ class OvenCoordinator:
                 record.meter_start(self.run, self.power_w, self.cook.changed_at)
         elif state == "done":
             self.last_cook = record.summary(self.run, self.cook) or self.last_cook
-        elif state == "idle" and before in ("cooking", "turn_food", "done"):
+        elif state == "idle" and (before == "done" or self.run.recorded):
             self.run = record.Run()
+        elif state == "idle":  # cancelled, or a plan cleared: the same heating carries on to the next cook
+            self.run.started = None
+            if self.tracker.phase == "off":
+                record.meter_stop(self.run)
 
     def _emit(self, kind: str) -> None:
         for listener in list(self._event_listeners):

@@ -103,3 +103,20 @@ async def test_a_cook_stored_by_the_previous_version_makes_no_record(hass, freez
     oven.coordinator.run.started = None
     await oven.advance(600)
     assert oven.coordinator.cook.state == "done" and last(oven) is None
+
+
+async def test_cancelling_and_starting_again_still_counts_the_preheat(oven):
+    await oven.preheat(minutes=8)  # 320 Wh, then 150 W
+    await oven.command("start", plan=[20])
+    await oven.command("clear")
+    await cook(oven, 10)  # 25 Wh
+    assert last(oven)["kwh"] == 0.34
+
+
+async def test_cancelling_five_more_minutes_does_not_count_that_cook_again(oven):
+    await oven.set_power(1000)
+    await cook(oven)
+    await oven.command("extend")
+    await oven.command("clear")
+    await cook(oven, 6)
+    assert last(oven)["kwh"] == 0.1
