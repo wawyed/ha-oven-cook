@@ -6,6 +6,8 @@ export const styles = css`
   ha-card { padding: 16px; font-family: var(--ha-font-family-body, Roboto, system-ui, sans-serif); color: var(--primary-text-color); }
   .top { display: flex; gap: 16px; align-items: center; }
   .txt { min-width: 0; }
+  .top.last { flex-wrap: wrap; }
+  .top.last .txt { flex: 1 1 150px; } /* on a narrow card the button drops below, not the text into a column */
   .h { font-size: 17px; font-weight: 500; line-height: 1.2; }
   .s { font-size: 12px; color: var(--secondary-text-color); margin-top: 3px; }
   .warn { font-size: 12px; font-weight: 500; margin-top: 4px; }
@@ -19,6 +21,7 @@ export const styles = css`
            border: 0; border-radius: 10px; padding: 8px 10px; flex: 1; cursor: pointer; white-space: nowrap; }
   button.p { background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 500; flex: 2; }
   button.q { flex: 0 0 auto; padding: 8px 12px; }
+  button.t { flex: 0 0 auto; margin-left: auto; padding: 8px 12px; }
   button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .stg { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .st { flex: 1 1 84px; background: var(--secondary-background-color, #eee); border-radius: 10px; padding: 6px 4px; text-align: center; }

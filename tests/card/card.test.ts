@@ -100,6 +100,28 @@ describe('card', () => {
     pointer(b, 'pointerup', 10, 90); // a scroll
     expect(calls).toHaveLength(1);
   });
+  it('shows the last cook beside the headline and sets the same plan again', async () => {
+    const last_cook = { finished_at: iso(60), plan: '10+10', minutes: 23, kwh: 0.6 };
+    const { hass, calls } = fakeHass({ 'sensor.oven_state': oven('oven', 'idle', { last_cook }) });
+    const card = await mount(hass);
+    expect(text(card)).toContain('Took 23 min · 0.6 kWh');
+    expect(button(card, 'again').closest('.top')).not.toBeNull();
+    expect(button(card, 'again').closest('.btns')).toBeNull();
+    pointer(button(card, 'again'), 'pointerdown', 1, 1);
+    pointer(button(card, 'again'), 'pointerup', 1, 1);
+    expect(calls[0]).toEqual([
+      'oven_cook',
+      'set_plan',
+      { plan: '10+10' },
+      { entity_id: 'sensor.oven_state' },
+    ]);
+  });
+  it('ignores a last cook it cannot read', async () => {
+    const last_cook = { finished_at: 'x', plan: 'x', minutes: 1, kwh: null };
+    const card = await mount(fakeHass({ 'sensor.oven_state': oven('oven', 'idle', { last_cook }) }).hass);
+    expect(text(card)).toContain('Oven off');
+    expect(button(card, 'again')).toBeNull();
+  });
   it('a second tap straight after Continue does not skip the next stage', async () => {
     const stage = (n: number) =>
       oven('oven', 'cooking', { plan: '10+15', stage: n, ends_at: iso(-600), phase: 'preheated' });

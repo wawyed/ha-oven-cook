@@ -28,6 +28,13 @@ The usual preheat time is the median of your last 14 preheats; the card counts d
 
 ## The card
 
+With the oven off and nothing planned, the card shows the last cook: the day and time it was ready, its plan, how
+long it took and the electricity used. **Cook again** sets the same plan.
+
+A cook counts once it reaches "Dinner's ready", by the timer or **Finish**; a cancelled cook changes nothing. The
+plan is the one you set, not changed by **+5 min** or ending a stage early. The electricity is left out if the power
+sensor was unavailable, or Home Assistant restarted, while the cook was being measured.
+
 | Key               | Default       | What it does                                                 |
 | ----------------- | ------------- | ------------------------------------------------------------ |
 | `entity`          | the only oven | The oven's **State** sensor. Needed with more than one oven. |

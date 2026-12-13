@@ -12,6 +12,7 @@ import type {
   CookState,
   Hass,
   HassEntity,
+  LastCook,
   Phase,
   Sample,
   StageSample,
@@ -30,6 +31,17 @@ const BAD = ['unavailable', 'unknown', 'none', ''];
 const watts = (state: string, factor: number): number | null =>
   BAD.includes(state.toLowerCase()) || !Number.isFinite(Number(state)) ? null : Number(state) * factor;
 const time = (value: unknown): number | null => (typeof value === 'string' ? Date.parse(value) : null);
+const lastCook = (value: unknown): LastCook | null => {
+  const v = value as { finished_at?: unknown; plan?: unknown; minutes?: unknown; kwh?: unknown } | null;
+  const at = time(v?.finished_at);
+  if (at === null || Number.isNaN(at)) return null;
+  try {
+    const kwh = typeof v!.kwh === 'number' ? v!.kwh : null;
+    return { at, plan: parsePlan(v!.plan), minutes: Number(v!.minutes) | 0, kwh };
+  } catch {
+    return null;
+  }
+};
 
 /** History has a row for every attribute change too; keep only the changes of state. */
 const changes = (rows: StateSample[]) => rows.filter((r, k) => k === 0 || r.state !== rows[k - 1].state);
@@ -221,6 +233,7 @@ export class OvenCookCard extends LitElement {
       preheatSince: time(a.phase_since),
       power: live,
       estimate: typeof a.preheat_minutes === 'number' ? a.preheat_minutes : null,
+      lastCook: lastCook(a.last_cook),
       now,
     };
   }
@@ -245,15 +258,23 @@ export class OvenCookCard extends LitElement {
     }
     const to = input.now;
     const s = this._samples;
+    const row = v.buttons.filter((b) => !b.top);
     return html`<ha-card
       ><div>
-        <div class="top${v.pulse ? ' pulse' : ''}">
+        <div class="top${v.pulse ? ' pulse' : ''}${row.length < v.buttons.length ? ' last' : ''}">
           ${unsafeHTML(ring)}
           <div class="txt">
             <div class="h">${v.headline}</div>
             ${v.lines.map((l) => html`<div class="s">${l}</div>`)}
             ${v.warning ? html`<div class="warn">${v.warning}</div>` : nothing}
           </div>
+          ${
+            this._stages
+              ? nothing
+              : v.buttons
+                  .filter((b) => b.top)
+                  .map((b) => html`<button class="t" data-btn=${b.id}>${b.label}</button>`)
+          }
         </div>
         ${
           this._stages
@@ -271,10 +292,10 @@ export class OvenCookCard extends LitElement {
                 ),
               )}
               <div class="btns">
-                ${v.buttons.map(
+                ${row.map(
                   (b, k) =>
                     // narrow button after the primary one
-                    html`<button class=${b.primary ? 'p' : k > 0 && v.buttons[k - 1].primary ? 'q' : ''} data-btn=${b.id}>
+                    html`<button class=${b.primary ? 'p' : k > 0 && row[k - 1].primary ? 'q' : ''} data-btn=${b.id}>
                       ${b.label}
                     </button>`,
                 )}

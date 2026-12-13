@@ -9,6 +9,8 @@ Plan, run and watch an oven cook in Home Assistant, using nothing but the oven's
   itself: after "Turn the food" it waits for **Continue**.
 - **Phone notifications** with buttons: a live preheating timer, preheated (**Dinner in**), a live countdown (**Continue** or **Finish**), turn the food
   (**Continue**) and dinner's ready (**+5 min**).
+- **Last cook.** With the oven off, the card shows when it was, its plan, how long it took and the electricity
+  used. **Cook again** sets the same plan; nothing starts by itself.
 - **The cook lives in Home Assistant.** Closing the dashboard or restarting does not lose it.
 - **One install.** The integration brings its card; there are no helpers, scripts or automations to add.
 

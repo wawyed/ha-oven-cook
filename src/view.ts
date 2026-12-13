@@ -1,5 +1,5 @@
 import { formatPlan } from './plan';
-import type { Button, Call, CookState, Phase, Ring, View } from './types';
+import type { Button, Call, CookState, LastCook, Phase, Ring, View } from './types';
 
 export interface ViewInput {
   phase: Phase;
@@ -11,6 +11,7 @@ export interface ViewInput {
   preheatSince: number | null;
   power: number | null;
   estimate: number | null;
+  lastCook?: LastCook | null;
   now: number;
 }
 
@@ -29,6 +30,15 @@ const hhmm = (ms: number) => {
 };
 const minutesSince = (now: number, t: number | null) =>
   t === null ? 0 : Math.max(0, Math.floor((now - t) / 60000));
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (ms: number, now: number) => {
+  const d = new Date(ms);
+  const y = new Date(now);
+  if (d.toDateString() === y.toDateString()) return 'today';
+  y.setDate(y.getDate() - 1); // the calendar day before, also across a clock change
+  if (d.toDateString() === y.toDateString()) return 'yesterday';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
 const presetButtons = (): Button[] =>
   PRESETS.map((plan): Button => ({
     id: `preset-${plan}`,
@@ -185,6 +195,17 @@ export function view(i: ViewInput): View {
             ];
     } else {
       out.buttons = presetButtons();
+      const last = i.phase === 'off' ? i.lastCook : null;
+      if (last) {
+        const used = last.kwh === null ? '' : ` · ${last.kwh.toFixed(1)} kWh`;
+        out.lines = [
+          `Last cook ${day(last.at, i.now)} ${hhmm(last.at)}`,
+          `Plan ${formatPlan(last.plan)}`,
+          `Took ${last.minutes} min${used}`,
+        ];
+        const again = call('oven_cook.set_plan', { plan: last.plan.join('+') });
+        out.buttons.unshift({ id: 'again', label: 'Cook again', top: true, call: again });
+      }
     }
   }
   return out;

@@ -129,6 +129,32 @@ describe('view', () => {
     expect(v.lines).toEqual([`Done at ${hhmm(endsAt + 300000)}`, 'Oven at 0.4 kW']);
     expect(btn(v, '+5 min').call).toEqual({ service: 'oven_cook.extend', data: { minutes: 5 } });
   });
+  test('oven off shows the last cook', () => {
+    const now = new Date(2026, 11, 12, 18, 0).getTime();
+    const at = (d: number, kwh: number | null = 0.6) =>
+      V({ now, lastCook: { at: new Date(2026, 11, d, 16, 22).getTime(), plan: [10, 10], minutes: 23, kwh } });
+    expect(at(12).lines).toEqual(['Last cook today 16:22', 'Plan 10 + 10 min', 'Took 23 min · 0.6 kWh']);
+    expect(at(11).lines[0]).toBe('Last cook yesterday 16:22');
+    expect(at(10).lines[0]).toBe('Last cook 10 Dec 16:22');
+    expect(at(12, null).lines[2]).toBe('Took 23 min');
+    expect(at(12, 1).lines[2]).toBe('Took 23 min · 1.0 kWh');
+    expect(btn(at(12), 'Cook again')).toMatchObject({
+      top: true,
+      call: { service: 'oven_cook.set_plan', data: { plan: '10+10' } },
+    });
+    expect(labels(at(12))).toEqual(['Cook again', ...PRESETS]);
+  });
+  test('the last cook shows only with the oven off and nothing planned', () => {
+    const lastCook = { at: NOW, plan: [20], minutes: 20, kwh: null };
+    for (const o of [
+      { phase: 'starting' as const, preheatSince: ago(30) },
+      { phase: 'preheating' as const, preheatSince: ago(300) },
+      { phase: 'preheated' as const, preheatSince: ago(300) },
+      { cookState: 'planned' as const, plan: [20] },
+      { cookState: 'done' as const, plan: [20], stage: 1 },
+    ])
+      expect(labels(V({ ...o, lastCook }))).not.toContain('Cook again');
+  });
   test('cooking can end the stage early', () => {
     const at = (stage: number) =>
       V({ cookState: 'cooking', plan: [10, 15], stage, timerEndsAt: ahead(60), phase: 'preheated' });

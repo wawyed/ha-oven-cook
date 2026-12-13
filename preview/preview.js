@@ -106,6 +106,26 @@ const SCENARIOS = [
   },
 ];
 
+SCENARIOS.push({
+  cap: '7. Oven off, after a cook',
+  cook: 'idle',
+  plan: '',
+  stage: 0,
+  power: [[60, 0], [50, 2400], [35, 100], ...cycles(32, 8), [7, 0]],
+  states: [
+    [32, 'cooking'],
+    [20, 'turn_food'],
+    [19, 'cooking'],
+    [8, 'done'],
+    [2, 'idle'],
+  ],
+  stages: [
+    [32, 1],
+    [19, 2],
+  ],
+  lastCook: { finished_at: iso(ago(8)), plan: '10+10', minutes: 23, kwh: 0.6 },
+});
+
 // the phase sensor's history for each scenario, as [minutes ago, phase]
 const PHASES = [
   [
@@ -142,6 +162,13 @@ const PHASES = [
     [47, 'preheating'],
     [35, 'preheated'],
   ],
+  [
+    [60, 'off'],
+    [50, 'starting'],
+    [47, 'preheating'],
+    [35, 'preheated'],
+    [7, 'off'],
+  ],
 ];
 
 function makeHass(sc) {
@@ -168,6 +195,7 @@ function makeHass(sc) {
         phase,
         phase_since: iso(ago(phase === 'preheating' ? runStart : since)),
         preheat_minutes: null,
+        last_cook: sc.lastCook || null,
       },
     },
   };

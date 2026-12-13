@@ -2,6 +2,13 @@ export type Phase = 'off' | 'starting' | 'preheating' | 'preheated';
 export type CookState = 'idle' | 'planned' | 'cooking' | 'turn_food' | 'done';
 export type Accent = 'heat' | 'ready' | 'cook' | 'done';
 
+export interface LastCook {
+  at: number;
+  plan: number[];
+  minutes: number;
+  kwh: number | null;
+}
+
 export interface Config {
   entity?: string;
   history_minutes: number;
@@ -41,6 +48,7 @@ export interface Button {
   call?: Call;
   edit?: boolean;
   primary?: boolean;
+  top?: boolean; // beside the headline, not in the button row
 }
 
 export interface View {
