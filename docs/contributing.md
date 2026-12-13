@@ -28,3 +28,6 @@ pytest
 
 Raise the version in `package.json` and `custom_components/oven_cook/manifest.json` together. A push to `main`
 with a higher version publishes a release once validation passes.
+
+Add a `## <version>` section to `CHANGELOG.md` for it: that text becomes the release notes, which people read in the
+update window. Write what changes for someone using it, not which files changed. The release fails without it.
