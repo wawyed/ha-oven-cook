@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Listed under cooking appliances when browsing integrations.
+
 ## 1.3.0
 
 - **Last cook on the card.** With the oven off, the card shows when the last cook was ready, its plan, how long it
