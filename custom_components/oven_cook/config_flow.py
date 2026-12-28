@@ -87,6 +87,7 @@ class OvenCookConfigFlow(ConfigFlow, domain=DOMAIN):
             data = _clean(user_input)
             errors = _errors(data)
             if not errors:
+                self._async_abort_entries_match({CONF_POWER_SENSOR: data[CONF_POWER_SENSOR]})
                 return self.async_create_entry(title=data[CONF_NAME], data=data)
         return self.async_show_form(step_id="user", data_schema=_schema(self.hass, data), errors=errors)
 
@@ -100,9 +101,13 @@ class OvenCookOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict | None = None) -> ConfigFlowResult:
         data, errors = {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}, {}
         if user_input is not None:
+            current_sensor = data[CONF_POWER_SENSOR]
             data = _clean(user_input)
             errors = _errors(data)
             if not errors:
+                # only a changed sensor: ovens already sharing one can still save their other options
+                if data[CONF_POWER_SENSOR] != current_sensor:
+                    self._async_abort_entries_match({CONF_POWER_SENSOR: data[CONF_POWER_SENSOR]})
                 self.hass.config_entries.async_update_entry(self.config_entry, title=data[CONF_NAME])
                 return self.async_create_entry(data=data)
         return self.async_show_form(step_id="init", data_schema=_schema(self.hass, data), errors=errors)

@@ -31,7 +31,7 @@ buttons, without the live countdown; iPhone is untested.
 
 ## Install
 
-1. In Marketplace, add `wawyed/ha-oven-cook` as a custom repository of type **Integration**, and download it.
+1. In Marketplace, search for **Oven Cook** and download it.
 2. Restart Home Assistant.
 3. **Settings > Devices & services > Add integration > Oven Cook**, and pick the power sensor.
 4. Edit a dashboard, **Add card**, **Oven cook card**.

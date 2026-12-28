@@ -1,6 +1,7 @@
 import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import DATA, DOMAIN, POWER
 
@@ -45,13 +46,50 @@ async def test_thresholds_must_be_in_order(hass, bad):
 
 
 async def test_two_ovens(hass):
-    for name in ("Oven", "Small oven"):
+    for name, power in (("Oven", POWER), ("Small oven", "sensor.other")):
         result = await start(hass)
-        await hass.config_entries.flow.async_configure(result["flow_id"], {"name": name, "power_sensor": POWER})
+        await hass.config_entries.flow.async_configure(result["flow_id"], {"name": name, "power_sensor": power})
     await hass.async_block_till_done()
     entries = hass.config_entries.async_entries(DOMAIN)
     assert [e.title for e in entries] == ["Oven", "Small oven"]
     assert all(e.state is config_entries.ConfigEntryState.LOADED for e in entries)
+
+
+async def test_a_power_sensor_is_set_up_once(hass, oven):
+    result = await start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Again", "power_sensor": POWER}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+async def test_a_sensor_chosen_in_options_counts_as_used(hass, oven):
+    hass.config_entries.async_update_entry(oven.entry, options={**DATA, "power_sensor": "sensor.other"})
+    await hass.async_block_till_done()
+    result = await start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"power_sensor": "sensor.other"})
+    assert result["reason"] == "already_configured"
+
+
+async def test_options_refuse_the_sensor_of_another_oven(hass, oven):
+    other = MockConfigEntry(domain=DOMAIN, title="Small oven", data={**DATA, "power_sensor": "sensor.other"})
+    other.add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(oven.entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"power_sensor": "sensor.other"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert oven.coordinator.power_entity == POWER
+
+
+async def test_ovens_already_sharing_a_sensor_can_still_change_other_options(hass, oven):
+    MockConfigEntry(domain=DOMAIN, title="Twin", data=DATA).add_to_hass(hass)
+    result = await hass.config_entries.options.async_init(oven.entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"power_sensor": POWER, "notify_on": False}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_options_change_everything_and_reload(hass, oven):

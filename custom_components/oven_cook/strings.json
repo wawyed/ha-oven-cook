@@ -19,6 +19,9 @@
         }
       }
     },
+    "abort": {
+      "already_configured": "Another oven already uses this power sensor."
+    },
     "error": {
       "threshold_order": "Off must be below preheated, and preheated below heating."
     }
@@ -42,6 +45,9 @@
           "click_page": "A dashboard path such as /lovelace/oven. Leave empty for no link."
         }
       }
+    },
+    "abort": {
+      "already_configured": "Another oven already uses this power sensor."
     },
     "error": {
       "threshold_order": "Off must be below preheated, and preheated below heating."

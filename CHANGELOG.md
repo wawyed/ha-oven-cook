@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+- The same power sensor can no longer be added twice, which sent every notification double.
+- Oven Cook is now in Marketplace: search for it, no custom repository needed.
+
 ## 1.3.1
 
 - Listed under cooking appliances when browsing integrations.

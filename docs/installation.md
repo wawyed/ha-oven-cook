@@ -4,8 +4,8 @@ You need Home Assistant 2026.10 or newer and a power sensor (W or kW) that measu
 
 ## Marketplace
 
-1. Open Marketplace, add `https://github.com/wawyed/ha-oven-cook` as a custom repository of type **Integration**.
-2. Download **Oven Cook** and restart Home Assistant.
+1. Open Marketplace, search for **Oven Cook** and download it.
+2. Restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration** and pick **Oven Cook**.
 
 ## Manual
