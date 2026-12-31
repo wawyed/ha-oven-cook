@@ -2,7 +2,7 @@
 
 import re
 
-MIN_STAGE = 5
+MIN_STAGE = 1
 MAX_STAGE = 180
 MAX_STAGES = 5
 

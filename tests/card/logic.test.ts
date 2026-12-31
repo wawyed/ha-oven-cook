@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { validate } from '../../src/config';
 import { bands, probe, trace, graphSvg } from '../../src/graph';
-import { formatPlan, parsePlan } from '../../src/plan';
+import { formatPlan, parsePlan, stepMinutes } from '../../src/plan';
 import { animSync, ringSvg } from '../../src/ring';
 import { editorConfirm, view, type ViewInput } from '../../src/view';
 import { tapOk } from '../../src/tap';
@@ -16,8 +16,24 @@ describe('plan text', () => {
   test('rejects malformed text, silly lengths and a sixth stage', () => {
     for (const text of ['10++10', '', '   ', 'abc', '10+', '+10'])
       expect(() => parsePlan(text)).toThrow(/plan/i);
-    for (const text of ['0', '4', '185']) expect(() => parsePlan(text)).toThrow(/5 to 180/);
+    for (const text of ['0', '181']) expect(() => parsePlan(text)).toThrow(/1 to 180/);
+    expect(parsePlan('1+4')).toEqual([1, 4]);
     expect(() => parsePlan('5+5+5+5+5+5')).toThrow(/five stages/);
+  });
+  test('a tap moves by one minute, a hold by fives', () => {
+    const run = (from: number, dir: 1 | -1, held: boolean, n: number) => {
+      const seen = [from];
+      while (seen.length <= n) seen.push(stepMinutes(seen[seen.length - 1], dir, held));
+      return seen.slice(1);
+    };
+    expect(run(20, 1, false, 3)).toEqual([21, 22, 23]);
+    expect(run(20, -1, false, 2)).toEqual([19, 18]);
+    expect(run(21, 1, true, 3)).toEqual([25, 30, 35]);
+    expect(run(19, -1, true, 3)).toEqual([15, 10, 5]);
+    expect(run(5, -1, true, 6)).toEqual([4, 3, 2, 1, 1, 1]);
+    expect(run(1, 1, true, 5)).toEqual([2, 3, 4, 5, 10]);
+    expect(run(178, 1, true, 2)).toEqual([180, 180]);
+    expect(run(180, 1, false, 1)).toEqual([180]);
   });
   test('formats for display', () => {
     expect(formatPlan([30])).toBe('30 min');

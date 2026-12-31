@@ -5,7 +5,7 @@ from custom_components.oven_cook.plan import format_plan, parse_plan
 
 @pytest.mark.parametrize(("text", "stages"), [
     ("10+10", [10, 10]), ("10,10,5", [10, 10, 5]), (" 30 ", [30]), ("10 + 15", [10, 15]),
-    ("10+15+5", [10, 15, 5]), ("5", [5]), ("180", [180]), ("5+5+5+5+5", [5] * 5),
+    ("10+15+5", [10, 15, 5]), ("5", [5]), ("1", [1]), ("4+1", [4, 1]), ("180", [180]), ("5+5+5+5+5", [5] * 5),
 ])
 def test_parse(text, stages):
     assert parse_plan(text) == stages
@@ -17,9 +17,9 @@ def test_rejects_malformed(text):
         parse_plan(text)
 
 
-@pytest.mark.parametrize("text", ["0", "4", "185"])
+@pytest.mark.parametrize("text", ["0", "181"])
 def test_stage_length_limits(text):
-    with pytest.raises(ValueError, match="5 to 180"):
+    with pytest.raises(ValueError, match="1 to 180"):
         parse_plan(text)
 
 

@@ -1,4 +1,4 @@
-export const MIN_STAGE = 5;
+export const MIN_STAGE = 1;
 export const MAX_STAGE = 180;
 export const MAX_STAGES = 5;
 
@@ -16,6 +16,14 @@ export function parsePlan(text: unknown): number[] {
     throw new Error(`Each stage must be ${MIN_STAGE} to ${MAX_STAGE} minutes`);
   }
   return stages;
+}
+
+/** The next stage length: one minute for a tap; while held, the next multiple of 5 (single minutes under 5). */
+export function stepMinutes(minutes: number, dir: 1 | -1, held: boolean): number {
+  let next = minutes + dir;
+  if (held && dir > 0 && minutes >= 5) next = (Math.floor(minutes / 5) + 1) * 5;
+  if (held && dir < 0 && minutes > 5) next = (Math.ceil(minutes / 5) - 1) * 5;
+  return Math.min(MAX_STAGE, Math.max(MIN_STAGE, next));
 }
 
 /** [10, 15, 5] -> "10 + 15 + 5 min". */

@@ -44,8 +44,8 @@ async def test_comma_plans_are_stored_with_plus(hass, oven):
 
 
 async def test_a_bad_plan_is_an_error(hass, oven):
-    with pytest.raises(ServiceValidationError, match="5 to 180"):
-        await act(hass, "set_plan", plan="3")
+    with pytest.raises(ServiceValidationError, match="1 to 180"):
+        await act(hass, "set_plan", plan="0")
     assert state(hass) == "idle"
 
 

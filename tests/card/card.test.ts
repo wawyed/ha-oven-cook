@@ -216,6 +216,55 @@ describe('card', () => {
     pointer(card.shadowRoot!.querySelector('[data-ed="confirm"]')!, 'pointerdown', 1, 1);
     expect(calls).toEqual([['oven_cook', 'set_plan', { plan: '20' }, { entity_id: 'sensor.oven_state' }]]);
   });
+  describe('custom editor buttons', () => {
+    const open = async (plan: string) => {
+      const { hass, calls } = fakeHass({ 'sensor.oven_state': oven('oven', 'planned', { plan }) });
+      const card = await mount(hass);
+      pointer(button(card, 'change'), 'pointerdown', 1, 1);
+      pointer(button(card, 'change'), 'pointerup', 1, 1);
+      await card.updateComplete;
+      const ed = (id: string) => card.shadowRoot!.querySelector(`[data-ed="${id}"]`)!;
+      const press = async (id: string, ms = 0) => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        pointer(ed(id), 'pointerdown', 1, 1);
+        vi.advanceTimersByTime(ms);
+        pointer(card.shadowRoot!.querySelector('.tot')!, 'pointerup', 1, 1);
+        vi.useRealTimers();
+        await card.updateComplete;
+      };
+      const sent = () => {
+        pointer(ed('confirm'), 'pointerdown', 1, 1);
+        return (calls[0][2] as { plan: string }).plan;
+      };
+      return { press, sent };
+    };
+    it('a tap changes a stage by one minute', async () => {
+      const { press, sent } = await open('20+10');
+      await press('inc:0');
+      await press('dec:1');
+      expect(sent()).toBe('21+9');
+    });
+    it('holding goes on in fives', async () => {
+      const { press, sent } = await open('20');
+      await press('inc:0', 450 + 140 * 2);
+      expect(sent()).toBe('30');
+    });
+    it('holding minus stops at one minute and keeps the stage', async () => {
+      const { press, sent } = await open('10+10');
+      await press('dec:0', 5000);
+      expect(sent()).toBe('1+10');
+    });
+    it('a tap at one minute removes the stage, and holding on leaves the next one alone', async () => {
+      const { press, sent } = await open('1+10');
+      await press('dec:0', 5000);
+      expect(sent()).toBe('10');
+    });
+    it('the only stage stays at one minute', async () => {
+      const { press, sent } = await open('1');
+      await press('dec:0');
+      expect(sent()).toBe('1');
+    });
+  });
   it('is listed in the card picker and takes the full width', () => {
     const w = window as unknown as { customCards: { type: string }[] };
     expect(w.customCards.map((c) => c.type)).toContain('oven-cook-card');

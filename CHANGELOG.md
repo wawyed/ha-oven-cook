@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **Set any number of minutes.** In **Custom…**, a tap on + or – changes a stage by 1 minute. Hold it to move in fives.
+- A stage can now be as short as 1 minute (it was 5).
+- Holding – no longer removes a stage. To remove one, tap – when it is at 1 minute.
+
 ## 1.3.2
 
 - The same power sensor can no longer be added twice, which sent every notification double.

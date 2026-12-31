@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { validate } from './config';
 import { graphSvg } from './graph';
-import { MAX_STAGE, MAX_STAGES, MIN_STAGE, parsePlan } from './plan';
+import { MAX_STAGES, MIN_STAGE, parsePlan, stepMinutes } from './plan';
 import { animSync, ringSvg } from './ring';
 import { styles } from './styles';
 import { tapOk, type Press } from './tap';
@@ -349,10 +349,12 @@ export class OvenCookCard extends LitElement {
       else this._button(btn);
       return;
     }
+    const count = this._stages?.length;
     this._edit(ed!);
-    if (isPointer && /^(inc|dec):/.test(ed!)) {
-      this._stopRepeat();
-      this._hold = setTimeout(() => (this._repeat = setInterval(() => this._edit(ed!), 140)), 450);
+    this._stopRepeat();
+    // not after removing a stage: the button would now belong to the next one
+    if (isPointer && /^(inc|dec):/.test(ed!) && this._stages?.length === count) {
+      this._hold = setTimeout(() => (this._repeat = setInterval(() => this._edit(ed!, true), 140)), 450);
     }
     if (isPointer) e.preventDefault();
   }
@@ -387,15 +389,15 @@ export class OvenCookCard extends LitElement {
     } else if (b.call) this._call(b.call);
   }
 
-  private _edit(action: string) {
+  private _edit(action: string, held = false) {
     const stages = this._stages;
     if (!stages) return;
     const [op, k] = action.split(':');
     const i = Number(k);
-    if (op === 'inc') stages[i] = Math.min(MAX_STAGE, stages[i] + 5);
+    if (op === 'inc') stages[i] = stepMinutes(stages[i], 1, held);
     else if (op === 'dec') {
-      if (stages[i] - 5 >= MIN_STAGE) stages[i] -= 5;
-      else if (stages.length > 1) stages.splice(i, 1);
+      if (stages[i] > MIN_STAGE) stages[i] = stepMinutes(stages[i], -1, held);
+      else if (!held && stages.length > 1) stages.splice(i, 1);
     } else if (op === 'add') {
       if (stages.length < MAX_STAGES) stages.push(stages[stages.length - 1] || 10);
     } else if (op === 'cancel') this._stages = null;
